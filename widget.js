@@ -142,10 +142,10 @@ const kaart = (ctx, o) => {
       boven.push(chip(rit.l, laat ? C("#FFFFFF", "#1F5247") : f, ink, c[0], c[1], b, [laat ? ZStack({ align: "topLeading", frameAlign: "topLeading", width: 50, height: 26, background: f, clip: "capsule" }, lijnNr(rit.l, ink)) : lijnNr(rit.l, ink), laat ? Text("+" + rit.v, { font: 13, weight: "bold", color: C("#B3261E", "#FFB3A6"), lineLimit: 1, width: 26, height: 17, offset: { x: 50, y: 4.5 } }) : null])); }
     boven.push(stip(x, y, R + 1, WIT), stip(x, y, R - 1, f));
   });
-  const knop = (icoon, label, action, args, x, uit) => Button({ action, args, hidden: uit, offset: { x, y: h - 62 } }, Icon(icoon, { font: 20, weight: "bold", color: INKT, label, width: 50, height: 46 }));
+  const knop = (icoon, label, action, args, x, uit) => { const vorm = { width: 42, height: 42, clip: "circle" }, plek = { x, y: h - 62 }, beeld = { font: 20, weight: "bold", color: INKT, ...vorm }; return uit ? Icon(icoon, { ...beeld, label: "Verder zoomen kan niet", offset: plek }) : Button({ action, args, ...vorm, offset: plek }, Icon(icoon, { ...beeld, label })); };
   return ZStack({ align: "topLeading", width: w, height: h, frameAlign: "topLeading", offset: { x: ox, y: oy } }, onder, boven,
-    Capsule({ fill: C("#FFFFFFE6", "#265C52E6"), width: 158, height: 46, offset: { x: w - 174, y: h - 62 } }),
-    knop("minus", "Uitzoomen", "zoom", { d: -1 }, w - 172, z === 0), knop("plus", "Inzoomen", "zoom", { d: 1 }, w - 120, z === 3), knop("arrow-clockwise", "Verversen", "ververs", {}, w - 68, false),
+    Capsule({ fill: C("#FFFFFFE6", "#265C52E6"), width: 158, height: 50, offset: { x: w - 174, y: h - 66 } }),
+    knop("minus", "Uitzoomen", "zoom", { d: -1 }, w - 170, z === 0), knop("plus", "Inzoomen", "zoom", { d: 1 }, w - 116, z === 3), knop("arrow-clockwise", "Verversen", "ververs", {}, w - 62, false),
 Text("© OpenStreetMap", { font: 13, color: GEDEMPT, lineLimit: 1, width: 124, height: 20, background: GROND, cornerRadius: 6, offset: { x: 14, y: bron } }));
 };
 
@@ -185,7 +185,7 @@ widget = {
   render(ctx) {
     const W = ctx.width, H = ctx.height, f = ctx.family, wortel = (...k) => ZStack({ align: "topLeading", fullBleed: true, padding: 0, containerBackground: { linear: [GROND, GROND] }, tint: LED, color: INKT, ...FULL, frameAlign: "topLeading" }, k);
     if (f === "small") return wortel(bord(ctx, { x: 9, y: 9, w: W - 18, vensters: 1, regels: 4, stap: 26.5, kop: 34, klein: true, klok: false }));
-    if (f === "medium") return wortel(bord(ctx, { x: 8, y: 8, w: W - 16, vensters: 2, regels: 4, stap: 19, ververs: true }), Button({ action: "ververs", offset: { x: W - 50, y: 15 } }, Icon("arrow-clockwise", { font: 17, weight: "bold", color: WIT, label: "Verversen", width: 34, height: 34 })));
+    if (f === "medium") return wortel(bord(ctx, { x: 8, y: 8, w: W - 16, vensters: 2, regels: 4, stap: 19, ververs: true }), Button({ action: "ververs", width: 34, height: 34, clip: "circle", offset: { x: W - 50, y: 15 } }, Icon("arrow-clockwise", { font: 17, weight: "bold", color: WIT, label: "Verversen", width: 34, height: 34, clip: "circle" })));
     if (f === "large") return wortel(kaart(ctx, { x: 0, y: 140, w: W, h: H - 140, cy: 92, top: 10 }), bord(ctx, { x: 5, y: 12, w: W - 10, vensters: 2, regels: 3, stap: 21 }));
     if (f === "extraWide") return wortel(kaart(ctx, { x: 352, y: 0, w: W - 352, h: H, cy: 150, top: 8 }), bord(ctx, { x: 10, y: 12, w: 332, vensters: 2, regels: 8, stap: 31 }));
     return wortel(kaart(ctx, { x: 0, y: 196, w: W, h: H - 196, cy: 151, top: 16 }), bord(ctx, { x: 5, y: 12, w: W - 10, vensters: 2, regels: 6, stap: 21 }));
