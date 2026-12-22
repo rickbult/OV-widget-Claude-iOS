@@ -4,7 +4,7 @@ iPhone-widget met live bussen en trams bij halte Heidelberglaan (Utrecht Science
 
 ## Wat hij laat zien
 
-- Vertrekbord met tram 20 en 21, bus 27 en 28 richting de stad en bus 34 richting Amersfoort en Zeist
+- Vertrekbord met tram 20, 21 en 22, bus 27 en 28 richting de stad en bus 34 richting Amersfoort en Zeist
 - Vertraging en uitval in het rood
 - Kaart met de plek van de voertuigen, met knoppen om te zoomen en te verversen
 

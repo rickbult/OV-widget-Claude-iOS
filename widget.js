@@ -6,10 +6,10 @@ const GROND = C("#EAF2EE", "#163D35"), INKT = C("#1F4650", "#EAF6F1"), GEDEMPT =
 const VLAK = [C("#DCEAE1", "#1A443B"), C("#CBE2EA", "#1B4A57"), C("#D6E0DF", "#24544A")];
 const WEG = [C("#F9FBFA", "#224A42"), C("#F9FBFA", "#2A564D"), C("#FFFFFF", "#2F5F56"), C("#D3E1E4", "#3A6A66")];
 const KAST = "#2C3238", ZWART = "#0A0A0A", LED = "#FFA62B", ZWAK = "#A56C2E", ROOD = "#FF5A3C", WIT = "#FFFFFF", DONKER = "#143B33", GRIJS = "#66797F", VAAG = [C("#C6D2D0", "#35574F"), C("#3F5A60", "#BCD2CB")];
-const LIJN = { 20: ["#F3EE3B", DONKER], 21: ["#F3EE3B", DONKER], 27: ["#FFD01F", DONKER], 28: ["#33802F", WIT], 34: ["#9A4AA4", WIT] };
+const LIJN = { 20: ["#F3EE3B", DONKER], 21: ["#F3EE3B", DONKER], 22: ["#F3EE3B", DONKER], 27: ["#FFD01F", DONKER], 28: ["#33802F", WIT], 34: ["#9A4AA4", WIT] };
 // lijnkleur op het zwarte bord: groen en paars iets lichter, anders vallen de puntjes weg. Tweede kleur: vertrokken
-const OPBORD = { 20: ["#F3EE3B", "#8F8C2A"], 21: ["#F3EE3B", "#8F8C2A"], 27: ["#FFD01F", "#967C1C"], 28: ["#4CBF46", "#33782F"], 34: ["#C678D1", "#7D4C84"] };
-const isTram = l => l === "20" || l === "21";
+const OPBORD = { 20: ["#F3EE3B", "#8F8C2A"], 21: ["#F3EE3B", "#8F8C2A"], 22: ["#F3EE3B", "#8F8C2A"], 27: ["#FFD01F", "#967C1C"], 28: ["#4CBF46", "#33782F"], 34: ["#C678D1", "#7D4C84"] };
+const isTram = l => l === "20" || l === "21" || l === "22";
 const MIN = 60000, OUD = 20 * MIN, ZOOM = [0.38, 0.55, 1, 1.6];
 
 // 1. Tijd en ledletters
@@ -52,12 +52,14 @@ const lijst = (s, nu) => {
 const isOud = (s, nu) => nu - (s.op ?? 0) >= OUD;
 const zin = (r, oud) => (isTram(r.l) ? "Tram " : "Bus ") + r.l + " " + r.d + ", " + (r.x ? "valt uit" : r.weg ? "vertrokken" : oud ? klok(r.r) : r.m < 1 ? "nu" : r.m + " minuten") + (r.v > 0 && !r.x ? ", " + r.v + " minuten vertraging" : "");
 
-const regel = (r, x, y, w, oud, nu, laatste) => {
-  const p = 1.3, R = x + w, kleur = r.weg ? ZWAK : LED, telt = !r.weg && !r.x && !oud && r.m < 60, tijd = telt ? null : kolommen(r.weg ? "weg" : klok(r.r)), laat = r.v > 0 && !r.weg && !r.x && !oud ? kolommen("+" + r.v) : null;
-  const tx = R - (telt ? 35 : tijd.length * p), lx = laat ? tx - (laat.length + 2) * p : tx, naam = kolommen(r.x ? "valt uit" : r.d), np = Math.min(p, (lx - 4 - x - 23) / naam.length), nr = kolommen(r.l), zegt = zin(r, oud);
+// lijn en richting in ledletters, de hele tijdkolom in 1 gewoon lettertype. Later dan een uur: een kloktijd met "u"
+const regel = (r, x, y, w, oud, nu) => {
+  const p = 1.3, R = x + w, kleur = r.weg ? ZWAK : LED, telt = !r.weg && !r.x && !oud && r.m < 60, tijd = r.weg ? "weg" : klok(r.r) + "u", laat = r.v > 0 && !r.weg && !r.x && !oud ? "+" + r.v : null;
+  const tx = R - (telt ? 35 : r.weg ? 26 : 40), lb = laat ? laat.length * 7 + 3 : 0, lx = laat ? tx - lb - 4 : tx, naam = kolommen(r.x ? "valt uit" : r.d), np = Math.min(p, (lx - 4 - x - 23) / naam.length), nr = kolommen(r.l), zegt = zin(r, oud);
+  const cijfers = (b, rechts, color) => ({ font: 13, weight: "bold", monospacedDigit: true, fontWidth: "condensed", color, lineLimit: 1, textAlign: "trailing", width: b, height: 16, frameAlign: "trailing", offset: { x: rechts - b, y: y - 3.5 } });
   return [led(nr, x, y, OPBORD[r.l][r.weg ? 1 : 0], p, { streep: r.weg, label: "Lijn " + r.l }), r.x ? Dots({ data: Array.from({ length: nr.length * 7 }, (_, i) => (Math.floor(i / nr.length) === 4 ? 1 : 0)), columns: nr.length, gap: 0.06, shape: "circle", color: ROOD, empty: "clear", width: nr.length * p, height: 7 * p, offset: { x, y }, label: "Doorgestreept" }) : null,
-    led(naam, x + 23, y + (p - np) * 3.5, r.x ? ROOD : kleur, np, { streep: r.weg, label: zegt }), laat ? led(laat, lx, y, ROOD, p, { label: r.v + " minuten vertraging" }) : null,
-    telt ? Text({ timerInterval: [nu, Math.max(nu + 1000, r.r)], countsDown: true, font: 13, weight: "bold", monospacedDigit: true, fontWidth: "condensed", color: LED, lineLimit: 1, textAlign: "trailing", width: 40, height: 16, frameAlign: "trailing", offset: { x: R - 40, y: y - 3.5 } }) : led(tijd, tx, y, r.x ? ZWAK : kleur, p, { label: r.weg ? "Vertrokken" : "Vertrek " + klok(r.r) })];
+    led(naam, x + 23, y + (p - np) * 3.5, r.x ? ROOD : kleur, np, { streep: r.weg, label: zegt }), laat ? Text(laat, cijfers(lb, lx + lb, ROOD)) : null,
+    telt ? Text({ timerInterval: [nu, Math.max(nu + 1000, r.r)], countsDown: true, ...cijfers(41, R, LED) }) : Text(tijd, cijfers(41, R, r.x ? ZWAK : kleur))];
 };
 
 // Het hangende bord. o: x, y, w, vensters naast elkaar, regels per venster, afstand tussen de regels, kop
