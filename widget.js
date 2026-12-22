@@ -7,6 +7,8 @@ const VLAK = [C("#DCEAE1", "#1A443B"), C("#CBE2EA", "#1B4A57"), C("#D6E0DF", "#2
 const WEG = [C("#F9FBFA", "#224A42"), C("#F9FBFA", "#2A564D"), C("#FFFFFF", "#2F5F56"), C("#D3E1E4", "#3A6A66")];
 const KAST = "#2C3238", ZWART = "#0A0A0A", LED = "#FFA62B", ZWAK = "#A56C2E", ROOD = "#FF5A3C", WIT = "#FFFFFF", DONKER = "#143B33", GRIJS = "#66797F", VAAG = [C("#C6D2D0", "#35574F"), C("#3F5A60", "#BCD2CB")];
 const LIJN = { 20: ["#F3EE3B", DONKER], 21: ["#F3EE3B", DONKER], 27: ["#FFD01F", DONKER], 28: ["#33802F", WIT], 34: ["#9A4AA4", WIT] };
+// lijnkleur op het zwarte bord: groen en paars iets lichter, anders vallen de puntjes weg. Tweede kleur: vertrokken
+const OPBORD = { 20: ["#F3EE3B", "#8F8C2A"], 21: ["#F3EE3B", "#8F8C2A"], 27: ["#FFD01F", "#967C1C"], 28: ["#4CBF46", "#33782F"], 34: ["#C678D1", "#7D4C84"] };
 const isTram = l => l === "20" || l === "21";
 const MIN = 60000, OUD = 20 * MIN, ZOOM = [0.38, 0.55, 1, 1.6];
 
@@ -53,7 +55,7 @@ const zin = (r, oud) => (isTram(r.l) ? "Tram " : "Bus ") + r.l + " " + r.d + ", 
 const regel = (r, x, y, w, oud, nu, laatste) => {
   const p = 1.3, R = x + w, kleur = r.weg ? ZWAK : LED, telt = !r.weg && !r.x && !oud && r.m < 60, tijd = telt ? null : kolommen(r.weg ? "weg" : klok(r.r)), laat = r.v > 0 && !r.weg && !r.x && !oud ? kolommen("+" + r.v) : null;
   const tx = R - (telt ? 35 : tijd.length * p), lx = laat ? tx - (laat.length + 2) * p : tx, naam = kolommen(r.x ? "valt uit" : r.d), np = Math.min(p, (lx - 4 - x - 23) / naam.length), nr = kolommen(r.l), zegt = zin(r, oud);
-  return [led(nr, x, y, kleur, p, { streep: r.weg, label: "Lijn " + r.l }), r.x ? Dots({ data: Array.from({ length: nr.length * 7 }, (_, i) => (Math.floor(i / nr.length) === 4 ? 1 : 0)), columns: nr.length, gap: 0.06, shape: "circle", color: ROOD, empty: "clear", width: nr.length * p, height: 7 * p, offset: { x, y }, label: "Doorgestreept" }) : null,
+  return [led(nr, x, y, OPBORD[r.l][r.weg ? 1 : 0], p, { streep: r.weg, label: "Lijn " + r.l }), r.x ? Dots({ data: Array.from({ length: nr.length * 7 }, (_, i) => (Math.floor(i / nr.length) === 4 ? 1 : 0)), columns: nr.length, gap: 0.06, shape: "circle", color: ROOD, empty: "clear", width: nr.length * p, height: 7 * p, offset: { x, y }, label: "Doorgestreept" }) : null,
     led(naam, x + 23, y + (p - np) * 3.5, r.x ? ROOD : kleur, np, { streep: r.weg, label: zegt }), laat ? led(laat, lx, y, ROOD, p, { label: r.v + " minuten vertraging" }) : null,
     telt ? Text({ timerInterval: [nu, Math.max(nu + 1000, r.r)], countsDown: true, font: 13, weight: "bold", monospacedDigit: true, fontWidth: "condensed", color: LED, lineLimit: 1, textAlign: "trailing", width: 40, height: 16, frameAlign: "trailing", offset: { x: R - 40, y: y - 3.5 } }) : led(tijd, tx, y, r.x ? ZWAK : kleur, p, { label: r.weg ? "Vertrokken" : "Vertrek " + klok(r.r) })];
 };
@@ -98,12 +100,12 @@ const kaart = (ctx, o) => {
   KAART[z].forEach((t, i) => { const v = uitpakken(t).map(p => p.map(naar)); if (i < 3) onder.push(...paden(v.map(p => knipVlak(p, w, h)).filter(p => p.length), w, h, true, { fill: VLAK[i] })); else { const dik = [[0, 0, 2, 3.4], [1.4, 1.8, 3.4, 6], [2.4, 2.8, 5, 8], [4, 4.5, 5, 6]][i - 3][z]; if (dik) onder.push(...paden(v.flatMap(p => knipLijn(p, w, h)), w, h, false, { stroke: WEG[i - 3], lineWidth: dik, lineCap: "round" })); } });
   const lijnen = Object.values(BANEN).flatMap(b => knipLijn(b.map(naar), w, h));
   onder.push(...paden(lijnen, w, h, false, { stroke: RAND, lineWidth: [2.4, 3.2, 5, 7.6][z], lineCap: "round" }), ...paden(lijnen, w, h, false, { stroke: BAAN, lineWidth: [1.2, 1.9, 3.2, 5][z], lineCap: "round" }));
-  const r = [2.6, 3.3, 4.4, 5.5][z], bron = z < 2 ? o.top + 4 : h - 36, vast = [[w - 178, h - 68, 178, 68], [10, bron - 4, 132, 28]], bezet = [...vast], boven = [], in_ = (x, y, m) => x > m && x < w - m && y > o.top && y < h - 6;
+  const r = [2.6, 3.3, 4.4, 5.5][z], bron = z < 2 ? o.top + 4 : h - 36, vast = [[w - 178, h - 68, 178, 68], [10, bron - 4, 132, 28]], bezet = [...vast], namen = [], boven = [], in_ = (x, y, m) => x > m && x < w - m && y > o.top && y < h - 6;
   const baan = []; for (const k in BANEN) for (let s = 0, n = CUM[k].at(-1); s <= n; s += 5) { const p = naar(punt(k, s)); if (p[0] > -9 && p[0] < w + 9 && p[1] > -9 && p[1] < h + 9) baan.push(p); }
   const opBaan = (c, m) => baan.some(p => p[0] > c[0] - m && p[0] < c[0] + c[2] + m && p[1] > c[1] - m && p[1] < c[1] + c[3] + m);
   const stip = (x, y, R, fill) => Circle({ fill, width: R * 2, height: R * 2, offset: { x: x - R, y: y - R } });
   const halte = (x, y) => { onder.push(stip(x, y, r + 1, "#1F4650"), stip(x, y, r - 1, WIT)); bezet.push([x - 7, y - 7, 14, 14]); };
-  const naam = (t, x, y, kant_, f, gewicht) => { const b = breed(t, f), lx = kant_ === "c" ? x - b / 2 : kant_ === "r" ? x - b : x, H = f * 1.3; if (lx < 4 || lx + b > w - 4 || y < o.top || y + H > h - 6 || !vast.every(q => !raakt([lx, y, b, H], q)) || opBaan([lx, y, b, H], 2)) return; onder.push(Text(t, { font: f, weight: gewicht, color: INKT, lineLimit: 1, width: b, height: H, textAlign: "center", background: z === 3 && f === 13 && gewicht === "bold" ? undefined : GROND, cornerRadius: 5, frameAlign: kant_ === "c" ? "center" : kant_ === "r" ? "trailing" : "leading", offset: { x: lx, y } })); bezet.push([lx, y, b, H]); };
+  const naam = (t, x, y, kant_, f, gewicht) => { const b = breed(t, f), lx = kant_ === "c" ? x - b / 2 : kant_ === "r" ? x - b : x, H = f * 1.3; if (lx < 4 || lx + b > w - 4 || y < o.top || y + H > h - 6 || !vast.every(q => !raakt([lx, y, b, H], q)) || opBaan([lx, y, b, H], 2)) return; onder.push(Text(t, { font: f, weight: gewicht, color: INKT, lineLimit: 1, width: b, height: H, textAlign: "center", background: z === 3 && f === 13 && gewicht === "bold" ? undefined : GROND, cornerRadius: 5, frameAlign: kant_ === "c" ? "center" : kant_ === "r" ? "trailing" : "leading", offset: { x: lx, y } })); bezet.push([lx, y, b, H]); namen.push([lx, y, b, H]); };
   for (const [t, u, v, l] of HALTES) { const x = X(u), y = Y(v); if (!in_(x, y, 16) || vast.some(q => raakt([x - 7, y - 7, 14, 14], q))) continue; halte(x, y); if (t && l[z]) naam(t, x + l[z][0], y + l[z][1], l[z][2], 13, "semibold"); }
   const hx = X(186.5); if (z < 2) halte(hx, Y(93)); else { halte(hx, Y(89.5)); halte(hx, Y(96.5)); }
   naam("Heidelberglaan", hx, Y(89.5) - 28, "c", 13, "bold");
@@ -132,7 +134,7 @@ const kaart = (ctx, o) => {
     const { rit, x, y, op, grijs } = v, laat = rit.v > 0 && !grijs, b = laat ? 78 : 50, [f, ink] = !grijs ? LIJN[rit.l] : op < 1 ? VAAG : [GRIJS, WIT], ander = punten.filter(p => p[0] !== x - 9 || p[1] !== y - 9); let best = null, bs = 1e9;
     for (const m of [3, -99]) { if (best) break; for (const dy of [-13, -20, -6, -30, 4, -38, -46, -56, -68, -82, 12, 20, 30, 42, 56, 70]) for (const dx of dy > -32 && dy < 10 ? [12, 18, 26, 36, -b - 12, -b - 18, -b - 26, -b - 36] : [-b / 2, -b * 0.2, -b * 0.8, 4, 14, -b - 4, -b - 14]) {
       const c = [x + dx, y + dy, b, 26]; if (c[0] < 8 || c[0] + b > w - 8 || c[1] < o.top + 2 || c[1] > h - 34 || (m > 0 && opBaan(c, m)) || !vrij(c, 3, bezet) || !vrij(c, 7, tags) || !vrij(c, 3, ander) || !vrij(c, 2, draden)) continue;
-      const ex = Math.max(c[0] + 14, Math.min(c[0] + b - 14, x)), ey = c[1] + 13, st = [0.25, 0.4, 0.55, 0.7, 0.85, 1].map(q => [x + (ex - x) * q - 2, y + (ey - y) * q - 2, 4, 4]); if (st.some(p => !vrij(p, 1, tags) || !vrij(p, 0, ander))) continue;
+      const ex = Math.max(c[0] + 14, Math.min(c[0] + b - 14, x)), ey = c[1] + 13, st = [0.25, 0.4, 0.55, 0.7, 0.85, 1].map(q => [x + (ex - x) * q - 2, y + (ey - y) * q - 2, 4, 4]); if (st.some(p => !vrij(p, 1, tags) || !vrij(p, 0, ander) || !vrij(p, 2, namen))) continue;
       const q = Math.hypot(c[0] + b / 2 - x, (c[1] + 13 - y) * 1.4) + st.filter(p => Math.hypot(p[0] + 2 - x, p[1] + 2 - y) > 11 && opBaan(p, 1)).length * 14 + st.filter(p => !vrij(p, 0, bezet)).length * 45; if (q < bs) { bs = q; best = { c, ex, ey, st }; } } }
     const R = [5, 5.8, 6.5, 7][z];
     if (best) { const { c, ex, ey, st } = best, lx = Math.min(x, ex), ly = Math.min(y, ey), lw = Math.max(2, Math.abs(ex - x)), lh = Math.max(2, Math.abs(ey - y)); tags.push(c); draden.push(...st);
