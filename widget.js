@@ -102,7 +102,7 @@ const kaart = (ctx, o) => {
   KAART[z].forEach((t, i) => { const v = uitpakken(t).map(p => p.map(naar)); if (i < 3) onder.push(...paden(v.map(p => knipVlak(p, w, h)).filter(p => p.length), w, h, true, { fill: VLAK[i] })); else { const dik = [[0, 0, 2, 3.4], [1.4, 1.8, 3.4, 6], [2.4, 2.8, 5, 8], [4, 4.5, 5, 6]][i - 3][z]; if (dik) onder.push(...paden(v.flatMap(p => knipLijn(p, w, h)), w, h, false, { stroke: WEG[i - 3], lineWidth: dik, lineCap: "round" })); } });
   const lijnen = Object.values(BANEN).flatMap(b => knipLijn(b.map(naar), w, h));
   onder.push(...paden(lijnen, w, h, false, { stroke: RAND, lineWidth: [2.4, 3.2, 5, 7.6][z], lineCap: "round" }), ...paden(lijnen, w, h, false, { stroke: BAAN, lineWidth: [1.2, 1.9, 3.2, 5][z], lineCap: "round" }));
-  const r = [2.6, 3.3, 4.4, 5.5][z], bron = z < 2 ? o.top + 4 : h - 36, vast = [[w - 178, h - 68, 178, 68], [10, bron - 4, 132, 28]], bezet = [...vast], namen = [], boven = [], in_ = (x, y, m) => x > m && x < w - m && y > o.top && y < h - 6;
+  const r = [2.6, 3.3, 4.4, 5.5][z], bron = z < 3 ? o.top + 4 : h - 36, vast = [[w - 178, h - 68, 178, 68], [10, bron - 4, 132, 28]], bezet = [...vast], namen = [], boven = [], in_ = (x, y, m) => x > m && x < w - m && y > o.top && y < h - 6;
   const baan = []; for (const k in BANEN) for (let s = 0, n = CUM[k].at(-1); s <= n; s += 5) { const p = naar(punt(k, s)); if (p[0] > -9 && p[0] < w + 9 && p[1] > -9 && p[1] < h + 9) baan.push(p); }
   const opBaan = (c, m) => baan.some(p => p[0] > c[0] - m && p[0] < c[0] + c[2] + m && p[1] > c[1] - m && p[1] < c[1] + c[3] + m);
   const stip = (x, y, R, fill) => Circle({ fill, width: R * 2, height: R * 2, offset: { x: x - R, y: y - R } });
@@ -114,14 +114,17 @@ const kaart = (ctx, o) => {
 
   // voertuigen
   const nu = ctx.now, oud = isOud(ctx.state, nu);
-  const wagens = [], randen = [], tags = [], draden = [];
+  const wagens = [], randen = [], tags = [], draden = [], wachtend = {};
+  const vrijZicht = (x, y, m) => in_(x, y, m) && !vast.some(q => raakt([x - 9, y - 9, 18, 18], q));
   if (!oud) for (const rit of ctx.state.ritten ?? []) {
     if (rit.x) continue; const k = baanVan(rit), m = (rit.r - nu) / MIN; let s = null, op = 1;
     for (const [a, b, van, tot] of rit.b ?? []) if (nu >= van && nu < tot) { s = a + (b - a) * (nu - van) / (tot - van); if (nu >= rit.r) op = (nu - van) / (tot - van) > 0.5 ? 0.5 : 1; break; }
     if (s === null) { const b = (rit.b ?? []).find((q, i, l) => nu >= q[3] && (!l[i + 1] || nu < l[i + 1][2]) && q[3] <= rit.r); if (b) s = b[1]; }
     if (m <= 0 && s === null) continue;
-    if (s !== null) { const [x, y] = naar(punt(k, s)); if (in_(x, y, 17) && !vast.some(q => raakt([x - 9, y - 9, 18, 18], q))) { wagens.push({ rit, x, y, op, m, grijs: m <= 0 }); continue; } }
-    if (m > 0 && m <= 8) { const d = kant(rit), n = CUM[k].at(-1); let q = s ?? (d > 0 ? 0 : n), p = naar(punt(k, q)), i = 0; while (!in_(p[0], p[1], 7) && i++ < 400 && q >= 0 && q <= n) p = naar(punt(k, (q += d * 4))); if (i) randen.push({ rit, x: p[0], y: p[1], m }); }
+    // nog niet vertrokken van het beginpunt: de eerste van elke lijn staat daar klaar
+    let wacht = false; if (s === null && kant(rit) > 0 && rit.b?.length) { if (m > 16 || wachtend[rit.l]) continue; wachtend[rit.l] = wacht = true; s = rit.b[0][0]; }
+    if (s !== null) { const [x, y] = naar(punt(k, s)); if (vrijZicht(x, y, 17)) { wagens.push({ rit, x, y, op, m, wacht, grijs: m <= 0 }); continue; } }
+    if (m > 0 && (wacht || m <= 8)) { const d = kant(rit), n = CUM[k].at(-1); let q = s ?? (d > 0 ? 0 : n), p = naar(punt(k, q)), i = 0; while (!vrijZicht(p[0], p[1], 7) && i++ < 400 && (HIER[k] - q) * d > 0) p = naar(punt(k, (q += d * 4))); if (vrijZicht(p[0], p[1], 7)) randen.push({ rit, x: p[0], y: p[1], m }); }
   }
   const punten = wagens.map(v => [v.x - 9, v.y - 9, 18, 18]), vrij = (c, m, l) => l.every(b => !raakt(c, b, m));
   const chip = (l, fill, ink, x, y, b, inhoud) => ZStack({ align: "topLeading", frameAlign: "topLeading", width: b, height: 26, background: fill, clip: "capsule", offset: { x, y }, label: (isTram(l) ? "Tram " : "Bus ") + l }, inhoud);
@@ -133,7 +136,7 @@ const kaart = (ctx, o) => {
     boven.push(chip(rit.l, f, ink, c[0], c[1], b, [...lijnNr(rit.l, ink, links ? 11 : 0), Icon(links ? "caret-left" : rechts ? "caret-right" : y > h / 2 ? "caret-down" : "caret-up", { font: 11, weight: "bold", color: ink, width: 14, height: 14, offset: { x: links ? 5 : 46, y: 6 }, label: "Buiten beeld" })]));
   });
   wagens.sort((a, b) => a.grijs - b.grijs || a.m - b.m).forEach((v, i) => {
-    const { rit, x, y, op, grijs } = v, laat = rit.v > 0 && !grijs, b = laat ? 78 : 50, [f, ink] = !grijs ? LIJN[rit.l] : op < 1 ? VAAG : [GRIJS, WIT], ander = punten.filter(p => p[0] !== x - 9 || p[1] !== y - 9); let best = null, bs = 1e9;
+    const { rit, x, y, op, grijs, wacht } = v, laat = rit.v > 0 && !grijs, b = laat ? 78 : 50, [f, ink] = !grijs ? LIJN[rit.l] : op < 1 ? VAAG : [GRIJS, WIT], ander = punten.filter(p => p[0] !== x - 9 || p[1] !== y - 9); let best = null, bs = 1e9;
     for (const m of [3, -99]) { if (best) break; for (const dy of [-13, -20, -6, -30, 4, -38, -46, -56, -68, -82, 12, 20, 30, 42, 56, 70]) for (const dx of dy > -32 && dy < 10 ? [12, 18, 26, 36, -b - 12, -b - 18, -b - 26, -b - 36] : [-b / 2, -b * 0.2, -b * 0.8, 4, 14, -b - 4, -b - 14]) {
       const c = [x + dx, y + dy, b, 26]; if (c[0] < 8 || c[0] + b > w - 8 || c[1] < o.top + 2 || c[1] > h - 34 || (m > 0 && opBaan(c, m)) || !vrij(c, 3, bezet) || !vrij(c, 7, tags) || !vrij(c, 3, ander) || !vrij(c, 2, draden)) continue;
       const ex = Math.max(c[0] + 14, Math.min(c[0] + b - 14, x)), ey = c[1] + 13, st = [0.25, 0.4, 0.55, 0.7, 0.85, 1].map(q => [x + (ex - x) * q - 2, y + (ey - y) * q - 2, 4, 4]); if (st.some(p => !vrij(p, 1, tags) || !vrij(p, 0, ander) || !vrij(p, 2, namen))) continue;
@@ -142,7 +145,7 @@ const kaart = (ctx, o) => {
     if (best) { const { c, ex, ey, st } = best, lx = Math.min(x, ex), ly = Math.min(y, ey), lw = Math.max(2, Math.abs(ex - x)), lh = Math.max(2, Math.abs(ey - y)); tags.push(c); draden.push(...st);
       boven.unshift(Path({ d: [["M", (x - lx) / lw, (y - ly) / lh], ["L", (ex - lx) / lw, (ey - ly) / lh]], stroke: f, lineWidth: 2.5, width: lw, height: lh, offset: { x: lx, y: ly } }));
       boven.push(chip(rit.l, laat ? C("#FFFFFF", "#1F5247") : f, ink, c[0], c[1], b, [laat ? ZStack({ align: "topLeading", frameAlign: "topLeading", width: 50, height: 26, background: f, clip: "capsule" }, lijnNr(rit.l, ink)) : lijnNr(rit.l, ink), laat ? Text("+" + rit.v, { font: 13, weight: "bold", color: C("#B3261E", "#FFB3A6"), lineLimit: 1, width: 26, height: 17, offset: { x: 50, y: 4.5 } }) : null])); }
-    boven.push(stip(x, y, R + 1, WIT), stip(x, y, R - 1, f));
+    boven.push(stip(x, y, R + 1, WIT), stip(x, y, R - 1, f), wacht ? stip(x, y, R - 3.2, WIT) : null);
   });
   const knop = (icoon, label, action, args, x, uit) => { const vorm = { width: 42, height: 42, clip: "circle" }, plek = { x, y: h - 62 }, beeld = { font: 20, weight: "bold", color: INKT, ...vorm }; return uit ? Icon(icoon, { ...beeld, label: "Verder zoomen kan niet", offset: plek }) : Button({ action, args, ...vorm, offset: plek }, Icon(icoon, { ...beeld, label })); };
   return ZStack({ align: "topLeading", width: w, height: h, frameAlign: "topLeading", offset: { x: ox, y: oy } }, onder, boven,
@@ -161,7 +164,7 @@ widget = {
   async load(ctx) {
     const nu = ctx.now, [halte, wegen] = await Promise.all([
       haal("vertrektijden", API + "stoptimes?center=52.08487,5.1742&radius=160&n=100&time=" + iso(nu - 2 * MIN)),
-      haal("voertuigen", API + "map/trips?zoom=14&min=52.0835,5.1520&max=52.0930,5.1850&startTime=" + iso(nu - 2 * MIN) + "&endTime=" + iso(nu + 22 * MIN))]);
+      haal("voertuigen", API + "map/trips?zoom=14&min=52.0835,5.1520&max=52.0930,5.1850&startTime=" + iso(nu - 2 * MIN) + "&endTime=" + iso(nu + 34 * MIN))]);
     const ritten = halte.stopTimes.filter(t => t.place?.departure && naarDeStad(t.displayName, t.headsign ?? "")).map(t => { const r = Date.parse(t.place.departure), p = Date.parse(t.place.scheduledDeparture ?? t.place.departure); return { l: t.displayName, d: kort(t.headsign), r, v: Math.round((r - p) / MIN), x: t.tripCancelled || t.cancelled ? 1 : 0, id: t.tripId }; })
       .sort((a, b) => a.r - b.r).filter((r, i, l) => l.findIndex(q => q.id === r.id) === i).slice(0, 18);
     const bij = Object.fromEntries(ritten.map(r => [r.id, r]));
